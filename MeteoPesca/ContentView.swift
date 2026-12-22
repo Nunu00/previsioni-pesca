@@ -536,7 +536,7 @@ struct ContentView: View {
                                                 .font(.subheadline)
                                                 .fontWeight(.bold)
                                                 .foregroundColor(.teal)
-                                            Text(waterTempCelsius < 15 ? "Metabolismo ridotto (freddo)" : (waterTempCelsius > 25 ? "Letargici (caldo)" : "Condizione ottimale (Q10)"))
+                                            Text(waterTempCelsius < 16 ? "Metabolismo ridotto (freddo)" : (waterTempCelsius > 27 ? "Acqua molto calda (letargia)" : ((waterTempCelsius >= 18 && waterTempCelsius <= 24) ? "Condizione ottimale (Q10)" : "Condizione discreta (Q10)")))
                                                 .font(.system(size: 9))
                                                 .foregroundColor(.white.opacity(0.5))
                                         }

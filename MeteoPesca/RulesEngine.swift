@@ -480,9 +480,9 @@ public class RulesEngine {
         if breakdown.weather > 1.10 {
             reasons.append("meteo costiero favorevole")
         }
-        if breakdown.waterTemp < 0.90 {
+        if breakdown.waterTemp < 0.75 {
             reasons.append("temperatura acqua penalizzante")
-        } else if breakdown.waterTemp >= 0.95 {
+        } else if breakdown.waterTemp >= 0.92 {
             reasons.append("temperatura acqua favorevole")
         }
         if breakdown.lunarPhase > 0.80 {
