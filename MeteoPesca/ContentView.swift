@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var weatherCache: [String: FetchedWeatherData] = [:]
     @State private var isSplashActive: Bool = true
     @State private var windSpeedMps: Double = 4.0
+    @State private var weatherFetchTask: Task<Void, Never>? = nil
     
     private var dateFormatter: DateFormatter {
         let formatter = DateFormatter()
@@ -63,7 +64,9 @@ struct ContentView: View {
         
         if daysDifference < 0 {
             let todayKey = cacheKeyFormatter.string(from: today)
-            let currentSst = weatherCache[todayKey]?.waterTemp ?? 20.0
+            guard let currentSst = weatherCache[todayKey]?.waterTemp else {
+                return (seasonalWaterTemp, "* Mostrati parametri medi climatologici storici (data passata).")
+            }
             let todayClimatology = climatologicalMean(for: today)
             let anomalyToday = currentSst - todayClimatology
             
@@ -83,7 +86,9 @@ struct ContentView: View {
         } else if daysDifference >= 7 {
             // Anomaly Persistence Forecast with exponential decay (15 days time scale)
             let todayKey = cacheKeyFormatter.string(from: today)
-            let currentSst = weatherCache[todayKey]?.waterTemp ?? 20.0
+            guard let currentSst = weatherCache[todayKey]?.waterTemp else {
+                return (seasonalWaterTemp, "* Mostrati parametri medi climatologici storici (temperatura prevista).")
+            }
             
             let day7Date = calendar.date(byAdding: .day, value: 6, to: today) ?? today
             let day7Key = cacheKeyFormatter.string(from: day7Date)
@@ -250,8 +255,9 @@ struct ContentView: View {
                                 .pickerStyle(.menu)
                                 .onChange(of: selectedLocation) { _ in
                                     self.weatherCache = [:]
+                                    Self.activityCache.removeAll()
                                     calculateForecast()
-                                    updateWeatherAutomatically()
+                                    fetch7DayWeatherCache()
                                 }
                             }
                             .padding(.horizontal)
@@ -501,7 +507,7 @@ struct ContentView: View {
                                         ProgressView()
                                             .progressViewStyle(CircularProgressViewStyle(tint: .teal))
                                     } else {
-                                        Button(action: updateWeatherAutomatically) {
+                                        Button(action: fetch7DayWeatherCache) {
                                             Image(systemName: "arrow.clockwise")
                                                 .foregroundColor(.teal)
                                                 .font(.subheadline)
@@ -702,11 +708,6 @@ struct ContentView: View {
                 calculateForecast()
                 updateWeatherAutomatically()
             }
-            .onChange(of: cloudCover) { _ in calculateForecast() }
-            .onChange(of: windDirectionChange) { _ in calculateForecast() }
-            .onChange(of: swellHeight) { _ in calculateForecast() }
-            .onChange(of: surfaceTempDelta24h) { _ in calculateForecast() }
-            .onChange(of: waterTempCelsius) { _ in calculateForecast() }
                 }
             }
         }
@@ -773,29 +774,33 @@ struct ContentView: View {
     }
     
     private func fetch7DayWeatherCache() {
+        weatherFetchTask?.cancel()
         let coord = selectedLocation.coordinate
         isFetchingWeather = true
         weatherErrorMessage = nil
         
-        Task {
+        weatherFetchTask = Task {
             do {
                 let cache = try await WeatherService.fetch7DayWeather(latitude: coord.latitude, longitude: coord.longitude)
+                guard !Task.isCancelled else { return }
                 await MainActor.run {
                     self.weatherCache = cache
+                    Self.activityCache.removeAll()
                     self.isFetchingWeather = false
                     self.applyWeatherForSelectedDate()
                 }
             } catch {
+                guard !Task.isCancelled else { return }
                 await MainActor.run {
-                    self.weatherErrorMessage = "Meteo offline: impossibile caricare le previsioni."
                     self.isFetchingWeather = false
-                    self.applyWeatherForSelectedDate()
+                    self.applyWeatherForSelectedDate(preserveOfflineError: true)
+                    self.weatherErrorMessage = "Meteo offline: impossibile caricare le previsioni."
                 }
             }
         }
     }
     
-    private func applyWeatherForSelectedDate() {
+    private func applyWeatherForSelectedDate(preserveOfflineError: Bool = false) {
         let dateKey = cacheKeyFormatter.string(from: selectedDate)
         
         if let cached = weatherCache[dateKey] {
@@ -806,7 +811,9 @@ struct ContentView: View {
             self.surfaceTempDelta24h = cached.surfaceTempDelta24h
             self.waterTempCelsius = cached.waterTemp
             self.windSpeedMps = cached.windSpeedMps
-            self.weatherErrorMessage = nil
+            if !preserveOfflineError {
+                self.weatherErrorMessage = nil
+            }
         } else {
             // Distant date (past or future)!
             self.cloudCover = 20.0
@@ -817,7 +824,9 @@ struct ContentView: View {
             
             let tempResult = waterTempForDate(selectedDate)
             self.waterTempCelsius = tempResult.temp
-            self.weatherErrorMessage = tempResult.message
+            if !preserveOfflineError {
+                self.weatherErrorMessage = tempResult.message
+            }
         }
         
         self.calculateForecast()
@@ -896,8 +905,10 @@ struct ContentView: View {
                 }
                 
                 ForEach(days, id: \.self) { date in
-                    let daysDiff = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: Calendar.current.startOfDay(for: date)).day ?? 0
-                    let isForecastAvailable = (daysDiff >= -1 && daysDiff <= 7)
+                    let startOfCellDay = Calendar.current.startOfDay(for: date)
+                    let daysDiff = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: Date()), to: startOfCellDay).day ?? 0
+                    let dateKey = cacheKeyFormatter.string(from: startOfCellDay)
+                    let isForecastAvailable = weatherCache[dateKey] != nil || (weatherCache.isEmpty && daysDiff >= 0 && daysDiff <= 6)
                     
                     calendarCell(for: date, isForecastAvailable: isForecastAvailable)
                 }
@@ -1242,16 +1253,17 @@ struct TideChartView: View {
                     let drawY = height / 2 - CGFloat(h) * CGFloat(scaleY)
                     
                     // Draw Star (smaller, golden yellow)
+                    let clampedTopX = max(14.0, min(width - 14.0, CGFloat(drawX)))
                     let starText = Text(Image(systemName: "star.fill"))
                         .font(.system(size: 8))
                         .foregroundColor(.yellow)
-                    context.draw(starText, at: CGPoint(x: drawX, y: drawY - 8))
+                    context.draw(starText, at: CGPoint(x: clampedTopX, y: drawY - 8))
                     
                     // Draw TOP text badge (smaller, bold)
                     let topText = Text("TOP")
                         .font(.system(size: 7, weight: .bold))
                         .foregroundColor(.yellow)
-                    context.draw(topText, at: CGPoint(x: drawX, y: drawY - 16))
+                    context.draw(topText, at: CGPoint(x: clampedTopX, y: drawY - 16))
                 }
                 
                 // Mark tide events (highs / lows)
@@ -1268,16 +1280,17 @@ struct TideChartView: View {
                     context.fill(Path(ellipseIn: dotRect), with: .color(event.type == .alta ? .green : .cyan))
                     context.stroke(Path(ellipseIn: dotRect), with: .color(.white), lineWidth: 1.5)
                     
-                    // Draw time text next to dot
+                    // Draw time text next to dot (clamped to chart bounds)
                     let timeStr = formatter.string(from: event.time)
                     let text = Text(timeStr)
                         .font(.system(size: 9))
                         .fontWeight(.bold)
                         .foregroundColor(.white)
                     
+                    let clampedLabelX = max(18.0, min(width - 18.0, CGFloat(drawX)))
                     let yOffset: CGFloat = event.type == .alta ? -12 : 12
                     let anchor: UnitPoint = event.type == .alta ? .bottom : .top
-                    context.draw(text, at: CGPoint(x: drawX, y: drawY + yOffset), anchor: anchor)
+                    context.draw(text, at: CGPoint(x: clampedLabelX, y: drawY + yOffset), anchor: anchor)
                 }
             }
             

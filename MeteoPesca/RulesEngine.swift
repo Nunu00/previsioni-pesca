@@ -177,9 +177,9 @@ public class RulesEngine {
         
         let dailyLevel = classifyScore(score)
         
-        // 7. Get Moon illumination for display
-        let moonIllumination = AstronomyEngine.calculateAstronomy(date: date, coordinate: location.coordinate).moonIllumination
-        let moonPhase = AstronomyEngine.calculateAstronomy(date: date, coordinate: location.coordinate).moonPhase
+        // 7. Get Moon illumination for display (reuse already computed ephemerides)
+        let moonIllumination = ast.moonIllumination
+        let moonPhase = ast.moonPhase
         
         let bestWindowsList = calculateBestWindows(
             date: date,

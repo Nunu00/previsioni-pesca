@@ -91,6 +91,11 @@ public class TideEngine {
         return m2Amp + s2Amp
     }
     private static var coeffCache: [String: Double] = [:]
+    private static let dateKeyFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
     
     /// Calculates the tide coefficient (ranges from 20 to 120) based on lagged moon phase & distance.
     /// Incorporates the 1.5-day astronomical lag (age of the tide).
@@ -98,9 +103,7 @@ public class TideEngine {
         let station = findNearestStation(to: coordinate)
         let calendar = Calendar.current
         let startOfDay = calendar.startOfDay(for: date)
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy-MM-dd"
-        let dateKey = formatter.string(from: startOfDay)
+        let dateKey = dateKeyFormatter.string(from: startOfDay)
         let cacheKey = "\(station.name)_\(dateKey)"
         
         if let cached = coeffCache[cacheKey] {
