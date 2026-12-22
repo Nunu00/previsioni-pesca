@@ -152,14 +152,8 @@ public class TideEngine {
             rawHeight += const.amp * cos(argument)
         }
         
-        // Use a constant coefficient for the day of this date (calculated at 12:00 local time)
-        var localCalendar = Calendar.current
-        localCalendar.timeZone = TimeZone.current
-        let startOfDay = localCalendar.startOfDay(for: date)
-        let midDay = localCalendar.date(byAdding: .hour, value: 12, to: startOfDay) ?? date
-        
-        let coeff = calculateTideCoefficient(at: midDay, coordinate: coordinate)
-        return rawHeight * (coeff / 70.0)
+        // Harmonic constituents (M2, S2, N2, K1, O1) already capture spring/neap modulation physically
+        return rawHeight
     }
     
     /// Scans the entire 24h day in 5-minute increments to find the peaks (high tides) and troughs (low tides).

@@ -94,7 +94,14 @@ public class WeatherService {
                 windChange = maxDiff
             }
             
-            let tempDelta = airSlice.count >= 2 ? airSlice[airSlice.count - 1] - airSlice[0] : 0.0
+            let tempDelta: Double
+            if sstSlice.count >= 2 {
+                tempDelta = sstSlice[sstSlice.count - 1] - sstSlice[0]
+            } else if airSlice.count >= 2 {
+                tempDelta = airSlice[airSlice.count - 1] - airSlice[0]
+            } else {
+                tempDelta = 0.0
+            }
             let avgSst = sstSlice.isEmpty ? 20.0 : sstSlice.reduce(0.0, +) / Double(sstSlice.count)
             
             // Max wave height: use marine API data if present, or dynamic estimation based on wind speed

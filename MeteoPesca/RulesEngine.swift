@@ -355,9 +355,12 @@ public class RulesEngine {
             ))
         }
         
-        // 3. Find local peaks (interior slots greater than neighbours)
+        // 3. Find local peaks (including boundary slots at 00:00 and 23:45)
         var peakIndices: [Int] = []
         if smoothedSlots.count > 2 {
+            if smoothedSlots[0].score > smoothedSlots[1].score {
+                peakIndices.append(0)
+            }
             for i in 1..<(smoothedSlots.count - 1) {
                 let prev = smoothedSlots[i - 1].score
                 let curr = smoothedSlots[i].score
@@ -365,6 +368,10 @@ public class RulesEngine {
                 if curr > prev && curr > next {
                     peakIndices.append(i)
                 }
+            }
+            let last = smoothedSlots.count - 1
+            if smoothedSlots[last].score > smoothedSlots[last - 1].score {
+                peakIndices.append(last)
             }
         }
         
@@ -475,7 +482,7 @@ public class RulesEngine {
         }
         if breakdown.waterTemp < 0.90 {
             reasons.append("temperatura acqua penalizzante")
-        } else if breakdown.waterTemp > 1.05 {
+        } else if breakdown.waterTemp >= 0.95 {
             reasons.append("temperatura acqua favorevole")
         }
         if breakdown.lunarPhase > 0.80 {

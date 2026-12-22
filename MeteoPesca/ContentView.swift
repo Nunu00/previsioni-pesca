@@ -647,29 +647,27 @@ struct ContentView: View {
                             )
                             .padding(.horizontal)
                             
-                            // 7. Detailed Factor Breakdown Section
-                            let sumFactors = forecast.moonPhaseFactor + forecast.moonDistanceFactor + forecast.tideCoeffFactor + forecast.solunarOverlapFactor + forecast.weatherFactorVal + forecast.waterTempFactor
-                            let normMoonPhase = (forecast.moonPhaseFactor / sumFactors) * 100.0
-                            let normMoonDist = (forecast.moonDistanceFactor / sumFactors) * 100.0
-                            let normTide = (forecast.tideCoeffFactor / sumFactors) * 100.0
-                            let normOverlap = (forecast.solunarOverlapFactor / sumFactors) * 100.0
-                            let normWeather = (forecast.weatherFactorVal / sumFactors) * 100.0
-                            let normWaterTemp = (forecast.waterTempFactor / sumFactors) * 100.0
-                            
+                            // 7. Detailed Factor Breakdown Section (real multiplicative impact)
                             VStack(alignment: .leading, spacing: 12) {
-                                Text("Analisi dei Fattori Costieri & Lunari")
-                                    .font(.subheadline)
-                                    .fontWeight(.bold)
-                                    .foregroundColor(.white.opacity(0.9))
-                                    .tracking(0.5)
+                                HStack {
+                                    Text("Analisi dei Fattori Costieri & Lunari")
+                                        .font(.subheadline)
+                                        .fontWeight(.bold)
+                                        .foregroundColor(.white.opacity(0.9))
+                                        .tracking(0.5)
+                                    Spacer()
+                                    Text("1.00 = neutro")
+                                        .font(.system(size: 9))
+                                        .foregroundColor(.white.opacity(0.45))
+                                }
                                 
                                 VStack(spacing: 8) {
-                                    FactorRow(name: "Fase Lunare (Novilunio/Plenilunio)", value: String(format: "%.1f%%", normMoonPhase), icon: "moon.stars.fill", color: .yellow)
-                                    FactorRow(name: "Gravità Luna (Apogeo/Perigeo)", value: String(format: "%.1f%%", normMoonDist), icon: "scalemass.fill", color: .purple)
-                                    FactorRow(name: "Coefficiente di Marea (Ampiezza)", value: String(format: "%.1f%%", normTide), icon: "water.waves", color: .blue)
-                                    FactorRow(name: "Allineamenti Solunari (Coincidenze)", value: String(format: "%.1f%%", normOverlap), icon: "sparkles", color: .orange)
-                                    FactorRow(name: "Fattori Meteo Compositi", value: String(format: "%.1f%%", normWeather), icon: "cloud.sun.fill", color: .cyan)
-                                    FactorRow(name: "Temperatura Acqua (Metabolismo Q10)", value: String(format: "%.1f%%", normWaterTemp), icon: "thermometer.medium", color: .teal)
+                                    FactorRow(name: "Fase Lunare (Novilunio/Plenilunio)", value: String(format: "×%.2f", forecast.moonPhaseFactor), icon: "moon.stars.fill", color: .yellow)
+                                    FactorRow(name: "Gravità Luna (Apogeo/Perigeo)", value: String(format: "×%.2f", forecast.moonDistanceFactor), icon: "scalemass.fill", color: .purple)
+                                    FactorRow(name: "Coefficiente di Marea (Ampiezza)", value: String(format: "×%.2f", forecast.tideCoeffFactor), icon: "water.waves", color: .blue)
+                                    FactorRow(name: "Allineamenti Solunari (Coincidenze)", value: String(format: "×%.2f", forecast.solunarOverlapFactor), icon: "sparkles", color: .orange)
+                                    FactorRow(name: "Fattori Meteo Compositi", value: String(format: "×%.2f", forecast.weatherFactorVal), icon: "cloud.sun.fill", color: .cyan)
+                                    FactorRow(name: "Temperatura Acqua (Metabolismo Q10)", value: String(format: "×%.2f", forecast.waterTempFactor), icon: "thermometer.medium", color: .teal)
                                 }
                             }
                             .padding()
